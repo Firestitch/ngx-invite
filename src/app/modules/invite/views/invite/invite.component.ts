@@ -5,10 +5,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { RouteObserver } from '@firestitch/core';
 import { FsMessage, MessageMode } from '@firestitch/message';
+import { SigninService } from '@firestitch/signin';
 
 import { Subject } from 'rxjs';
-import { takeUntil, tap } from 'rxjs/operators';
+import { switchMap, takeUntil, tap } from 'rxjs/operators';
 
+import { FS_INVITE_CONFIG } from '../../../../injectors';
+import { FsInviteConfig } from '../../../../interfaces';
 import { InviteData } from '../../data';
 import { FsSkeletonModule } from '@firestitch/skeleton';
 import { FormsModule } from '@angular/forms';
@@ -43,6 +46,8 @@ export class InviteComponent implements OnInit, OnDestroy {
 
   public invite = null;
   public invite$: RouteObserver<any>;
+  /** The person signed in, offered to accept as themselves */
+  public signedInEmail: string | null = null;
 
   private _destroy$ = new Subject<void>();
   private _route = inject(ActivatedRoute);
@@ -50,8 +55,12 @@ export class InviteComponent implements OnInit, OnDestroy {
   private _router = inject(Router);
   private _message = inject(FsMessage);
   private _cdRef = inject(ChangeDetectorRef);
+  private _signinService = inject(SigninService);
+  private _config: FsInviteConfig = inject(FS_INVITE_CONFIG, { optional: true });
 
   public ngOnInit(): void {
+    this.signedInEmail = this._config?.signedInEmail?.() || null;
+
     this.invite$ = new RouteObserver(this._route, 'invite');
     this.invite$
       .pipe(
@@ -78,7 +87,10 @@ export class InviteComponent implements OnInit, OnDestroy {
         tap((exists) => {
           if (exists) {
             this._router.navigate(['signin'], {
-              queryParams: { email: this.invite.email },
+              queryParams: {
+                email: this.invite.email,
+                ...(this._config?.oneTimeCode ? { oneTimeCode: 1 } : {}),
+              },
               relativeTo: this._route,
             });
           } else {
@@ -88,6 +100,14 @@ export class InviteComponent implements OnInit, OnDestroy {
             });
           }
         }),
+      );
+  };
+
+  /** Accepts the invite as the person signed in, who is signed in again with what it grants */
+  public accept = () => {
+    return this._inviteData.use(this.invite.guid)
+      .pipe(
+        switchMap((response) => this._signinService.processSignin(response, null)),
       );
   };
 

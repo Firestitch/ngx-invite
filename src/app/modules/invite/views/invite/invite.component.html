@@ -1,5 +1,38 @@
 <ng-container *fsSkeleton="invite">
-  @if (!invite.error) {
+  @if (!invite.error && signedInEmail) {
+    <form
+      fsForm
+      [submit]="accept"
+      [dirtySubmitButton]="false">
+      <mat-card>
+        <mat-card-header>
+          <mat-card-title>
+            Accept invitation
+          </mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          <p>
+            You have been invited to join {{ invite.scope }}
+          </p>
+          <div class="buttons">
+            <button
+              mat-flat-button
+              type="submit"
+              color="primary">
+              Accept as {{ signedInEmail }}
+            </button>
+            <button
+              mat-button
+              routerLink="/"
+              class="cancel"
+              type="button">
+              Cancel
+            </button>
+          </div>
+        </mat-card-content>
+      </mat-card>
+    </form>
+  } @else if (!invite.error) {
     <form
       fsForm
       [submit]="save"
